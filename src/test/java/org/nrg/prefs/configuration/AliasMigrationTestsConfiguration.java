@@ -32,9 +32,9 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.ResourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Properties;
+import javax.sql.DataSource;
 
 @Configuration
 @EnableTransactionManagement
@@ -58,7 +58,6 @@ public class AliasMigrationTestsConfiguration {
         // These lines are why this requires a separate ORM configuration. Set to create and then specify the import files.
         properties.setProperty("hibernate.hbm2ddl.auto", "create-drop");
         properties.setProperty("hibernate.hbm2ddl.import_files", "/org/nrg/prefs/tests/init-aliased-prefs.sql");
-
         properties.setProperty("hibernate.dialect", "org.hibernate.dialect.H2Dialect");
         properties.setProperty("hibernate.show_sql", "true");
         properties.setProperty("hibernate.cache.use_second_level_cache", "true");
@@ -90,7 +89,7 @@ public class AliasMigrationTestsConfiguration {
     }
 
     @Bean
-    public ResourceTransactionManager transactionManager(final SessionFactory sessionFactory) throws Exception {
+    public ResourceTransactionManager transactionManager(final SessionFactory sessionFactory) {
         return new HibernateTransactionManager(sessionFactory);
     }
 
