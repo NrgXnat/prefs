@@ -22,6 +22,7 @@ import org.nrg.prefs.resolvers.PreferenceEntityResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.persistence.Cacheable;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 
@@ -32,7 +33,7 @@ import javax.persistence.Entity;
  * out how to resolve ambiguous object scopes.
  */
 @Entity
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE, region = "nrg")
+@Cacheable
 public class Tool extends AbstractHibernateEntity {
     /**
      * Default constructor creates an empty tool instance.

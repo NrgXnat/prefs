@@ -9,6 +9,7 @@
 
 package org.nrg.prefs.tests;
 
+import lombok.extern.slf4j.Slf4j;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -17,15 +18,16 @@ import org.nrg.prefs.configuration.AliasMigrationTestsConfiguration;
 import org.nrg.prefs.entities.Preference;
 import org.nrg.prefs.services.NrgPreferenceService;
 import org.nrg.prefs.services.PreferenceService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 import org.springframework.transaction.annotation.Transactional;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.nrg.prefs.tools.alias.AliasMigrationTestToolPreferenceBean.*;
 
 /**
@@ -36,19 +38,20 @@ import static org.nrg.prefs.tools.alias.AliasMigrationTestToolPreferenceBean.*;
 @ContextConfiguration(classes = AliasMigrationTestsConfiguration.class)
 @Rollback
 @Transactional
+@Slf4j
 public class AliasMigrationTests {
     public AliasMigrationTests() {
-        _log.info("Creating test class");
+        log.info("Creating test class");
     }
 
     @Before
     public void initialize() {
-        _log.info("Initializing test class");
+        log.info("Initializing test class");
     }
 
     @After
     public void teardown() {
-        _log.info("Tearing down test class");
+        log.info("Tearing down test class");
     }
 
     @Test
@@ -59,7 +62,7 @@ public class AliasMigrationTests {
         assertNull(retrieveByAliasA);
         final Preference retrieveByAliasC = _prefService.getPreference(TOOL_ID, PREF_C_ALIAS);
         assertNull(retrieveByAliasC);
-        
+
         // But the import values will be there, not the default preference value. This is what tells us that these
         // preferences were initialized in the database BEFORE the preference bean was created, since the bean default
         // values are not being used.
@@ -77,8 +80,6 @@ public class AliasMigrationTests {
         assertEquals(PREF_C_IMPORT_VALUE, retrievedC.getValue());
     }
 
-    private static final Logger _log = LoggerFactory.getLogger(AliasMigrationTests.class);
-
     @Autowired
-    private PreferenceService                    _prefService;
+    private PreferenceService _prefService;
 }

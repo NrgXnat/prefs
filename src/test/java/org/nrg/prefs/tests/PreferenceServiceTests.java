@@ -9,11 +9,11 @@
 
 package org.nrg.prefs.tests;
 
+import lombok.extern.slf4j.Slf4j;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.nrg.framework.exceptions.NrgServiceException;
 import org.nrg.framework.scope.EntityId;
 import org.nrg.prefs.configuration.PreferenceServiceTestsConfiguration;
 import org.nrg.prefs.entities.Preference;
@@ -21,18 +21,18 @@ import org.nrg.prefs.entities.Tool;
 import org.nrg.prefs.services.NrgPreferenceService;
 import org.nrg.prefs.services.PreferenceService;
 import org.nrg.prefs.services.ToolService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.inject.Inject;
 import java.util.List;
 import java.util.Properties;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Tests the NRG Hibernate preference service. This is a sanity test of the plumbing for the preference entity
@@ -42,30 +42,44 @@ import static org.junit.Assert.*;
 @ContextConfiguration(classes = PreferenceServiceTestsConfiguration.class)
 @Rollback
 @Transactional
+@Slf4j
 public class PreferenceServiceTests {
+    private ToolService       _toolService;
+    private PreferenceService _prefService;
+
     public PreferenceServiceTests() {
-        _log.info("Creating test class");
+        log.info("Creating test class");
+    }
+
+    @Autowired
+    public void setToolService(final ToolService toolService) {
+        _toolService = toolService;
+    }
+
+    @Autowired
+    public void setPreferenceService(final PreferenceService prefService) {
+        _prefService = prefService;
     }
 
     @Before
     public void initialize() {
-        _log.info("Initializing test class");
+        log.info("Initializing test class");
     }
 
     @After
     public void teardown() {
-        _log.info("Tearing down test class");
+        log.info("Tearing down test class");
     }
 
     @Test
-    public void testSimplePreference() throws NrgServiceException {
+    public void testSimplePreference() {
         final Tool tool = _toolService.newEntity();
         tool.setToolId("tool1");
         tool.setToolName("Tool 1");
         _toolService.create(tool);
 
-        final List<Tool> tools = _toolService.getAll();
-        final Tool retrieved = _toolService.retrieve(tool.getId());
+        final List<Tool> tools     = _toolService.getAll();
+        final Tool       retrieved = _toolService.retrieve(tool.getId());
         assertNotNull(tools);
         assertNotNull(retrieved);
         assertEquals("tool1", retrieved.getToolId());
@@ -77,8 +91,8 @@ public class PreferenceServiceTests {
         preference.setValue("Value 1");
         _prefService.create(preference);
 
-        final List<Preference> all = _prefService.getAll();
-        final Preference retrievedPreference = _prefService.retrieve(preference.getId());
+        final List<Preference> all                 = _prefService.getAll();
+        final Preference       retrievedPreference = _prefService.retrieve(preference.getId());
         assertNotNull(all);
         assertEquals(tool, retrievedPreference.getTool());
         assertEquals("Preference 1", retrievedPreference.getName());
@@ -89,11 +103,4 @@ public class PreferenceServiceTests {
         assertTrue(properties.containsKey("Preference 1"));
         assertEquals("Value 1", properties.getProperty("Preference 1"));
     }
-
-    private static final Logger _log = LoggerFactory.getLogger(PreferenceServiceTests.class);
-
-    @Inject
-    private ToolService       _toolService;
-    @Inject
-    private PreferenceService _prefService;
 }

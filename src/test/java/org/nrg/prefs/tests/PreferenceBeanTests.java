@@ -31,12 +31,12 @@ import org.nrg.prefs.tools.properties.PropertiesPrefsTool;
 import org.nrg.prefs.tools.relaxed.RelaxedPrefsTool;
 import org.nrg.prefs.tools.strict.StrictPrefsTool;
 import org.reflections.ReflectionUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.inject.Inject;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -56,6 +56,37 @@ import static org.nrg.prefs.services.PreferenceBeanHelper.propertize;
 @Rollback
 @Transactional
 public class PreferenceBeanTests {
+    private BasicTestTool       _basicPrefsTool;
+    private PropertiesPrefsTool _propertiesPrefsTool;
+    private RelaxedPrefsTool    _relaxedPrefsTool;
+    private StrictPrefsTool     _strictPrefsTool;
+    private BeanPrefsTool       _beanPrefsTool;
+
+    @Autowired
+    public void setBasicTestTool(final BasicTestTool basicPrefsTool) {
+        _basicPrefsTool = basicPrefsTool;
+    }
+
+    @Autowired
+    public void setPropertiesPrefsTool(final PropertiesPrefsTool propertiesPrefsTool) {
+        _propertiesPrefsTool = propertiesPrefsTool;
+    }
+
+    @Autowired
+    public void setRelaxedPrefsTool(final RelaxedPrefsTool relaxedPrefsTool) {
+        _relaxedPrefsTool = relaxedPrefsTool;
+    }
+
+    @Autowired
+    public void setStrictPrefsTool(final StrictPrefsTool strictPrefsTool) {
+        _strictPrefsTool = strictPrefsTool;
+    }
+
+    @Autowired
+    public void setBeanPrefsTool(final BeanPrefsTool beanPrefsTool) {
+        _beanPrefsTool = beanPrefsTool;
+    }
+
     @Test
     public void testBasicPrefsTool() throws InvalidPreferenceName {
         final Map<String, Object> preferences = _basicPrefsTool.getPreferences();
@@ -271,7 +302,8 @@ public class PreferenceBeanTests {
 
     @Ignore
     @Test
-    public void testToolWithScope() {}
+    public void testToolWithScope() {
+    }
 
     @Ignore
     @Test
@@ -285,10 +317,6 @@ public class PreferenceBeanTests {
             defaults.put(property, properties.getProperty(property));
         }
         assertThat(defaults).isNotNull().isNotEmpty();
-
-        // _service.createTool("siteConfig", "Site Configuration", "This is the main tool for mapping the site configuration", defaults, false, AbstractPreferenceBean.class.getName(), null);
-        // Assert.assertEquals("true", _service.getPreferenceValue("siteConfig", "enableDicomReceiver"));
-        // Assert.assertEquals("org.nrg.xnat.utils.ChecksumsSiteConfigurationListener", _service.getPreferenceValue("siteConfig", "checksums.property.changed.listener"));
     }
 
     private void validateBeanCache(final PreferenceBean bean, final Map<String, Object> preferences) {
@@ -341,19 +369,4 @@ public class PreferenceBeanTests {
 
         private final BeanPrefsToolPreference _preference;
     }
-
-    @Inject
-    private BasicTestTool _basicPrefsTool;
-
-    @Inject
-    private PropertiesPrefsTool _propertiesPrefsTool;
-
-    @Inject
-    private RelaxedPrefsTool _relaxedPrefsTool;
-
-    @Inject
-    private StrictPrefsTool _strictPrefsTool;
-
-    @Inject
-    private BeanPrefsTool _beanPrefsTool;
 }

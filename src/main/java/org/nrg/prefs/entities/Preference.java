@@ -9,8 +9,6 @@
 
 package org.nrg.prefs.entities;
 
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.LazyCollection;
 import org.hibernate.annotations.LazyCollectionOption;
 import org.nrg.framework.constants.Scope;
@@ -18,7 +16,12 @@ import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
 import org.nrg.framework.scope.EntityId;
 import org.nrg.framework.scope.EntityResolver;
 
-import javax.persistence.*;
+import javax.persistence.Cacheable;
+import javax.persistence.Column;
+import javax.persistence.Entity;
+import javax.persistence.ManyToOne;
+import javax.persistence.Table;
+import javax.persistence.UniqueConstraint;
 
 /**
  * Represents a preference within the preferences service. The preference can either be a default value without a
@@ -28,9 +31,11 @@ import javax.persistence.*;
  * implementation associated with the preference's {@link Tool} instance.
  */
 @Entity
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE, region = "nrg")
+@Cacheable
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"tool", "name", "scope", "entityId"}))
 public class Preference extends AbstractHibernateEntity {
+    private static final long serialVersionUID = 7161539581531387296L;
+
     /**
      * Creates a default empty preferences instance.
      */
@@ -86,7 +91,7 @@ public class Preference extends AbstractHibernateEntity {
     }
 
     /**
-     * Gets the name for this preference. The name is not intended to be human readable and can include hierarchy
+     * Gets the name for this preference. The name is not intended to be human-readable and can include hierarchy
      * information encoded into the name.
      * @return The name for this preference.
      */
@@ -96,7 +101,7 @@ public class Preference extends AbstractHibernateEntity {
     }
 
     /**
-     * Sets the name for this preference. The name is not intended to be human readable and can include hierarchy
+     * Sets the name for this preference. The name is not intended to be human-readable and can include hierarchy
      * information encoded into the name.
      * @param name    The name for this preference.
      */
@@ -156,7 +161,8 @@ public class Preference extends AbstractHibernateEntity {
         _entityId = entityId;
     }
 
-    private Tool _tool;
+    @SuppressWarnings({"com.haulmont.jpb.AssociationNotMarkedInspection", "JpaAttributeTypeInspection"})
+    private Tool   _tool;
     private String _name;
     private String _value;
     private Scope _scope = EntityId.Default.getScope();
