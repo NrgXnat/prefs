@@ -9,9 +9,8 @@
 
 package org.nrg.prefs.entities;
 
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.nrg.framework.exceptions.NrgServiceError;
 import org.nrg.framework.exceptions.NrgServiceRuntimeException;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
@@ -19,8 +18,6 @@ import org.nrg.framework.scope.EntityResolver;
 import org.nrg.prefs.annotations.NrgPreferenceBean;
 import org.nrg.prefs.beans.PreferenceBean;
 import org.nrg.prefs.resolvers.PreferenceEntityResolver;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import javax.persistence.Cacheable;
 import javax.persistence.Column;
@@ -34,17 +31,24 @@ import javax.persistence.Entity;
  */
 @Entity
 @Cacheable
+@Slf4j
 public class Tool extends AbstractHibernateEntity {
+    private static final long serialVersionUID = 3760933363249916935L;
+
+    public static final String PROPERTY_TOOL_ID          = "toolId";
+    public static final String PROPERTY_TOOL_NAME        = "toolName";
+    public static final String PROPERTY_TOOL_DESCRIPTION = "toolDescription";
+
     /**
      * Default constructor creates an empty tool instance.
      */
     public Tool() {
-        _log.debug("Creating default tool instance, no parameters passed to constructor.");
+        log.debug("Creating default tool instance, no parameters passed to constructor.");
     }
 
     public Tool(final PreferenceBean bean) {
-        final Class<? extends PreferenceBean> beanClass = bean.getClass();
-        final NrgPreferenceBean annotation = beanClass.getAnnotation(NrgPreferenceBean.class);
+        final Class<? extends PreferenceBean> beanClass  = bean.getClass();
+        final NrgPreferenceBean               annotation = beanClass.getAnnotation(NrgPreferenceBean.class);
         if (annotation == null) {
             // TODO: We might be able to use bean properties to extrapolate some of the info in the annotation and allow configuration that way as well.
             throw new NrgServiceRuntimeException(NrgServiceError.ConfigurationError, "The preferences bean class " + beanClass.getName() + " must be annotated with the NrgPreferenceBean annotation.");
@@ -74,9 +78,7 @@ public class Tool extends AbstractHibernateEntity {
      * @param resolver        The class of the entity resolver to use for this tool.
      */
     public Tool(final String toolId, final String toolName, final String toolDescription, final boolean strict, final Class<? extends PreferenceEntityResolver> resolver) {
-        if (_log.isDebugEnabled()) {
-            _log.debug("Creating tool instance for ID [{}] {}: {}", toolId, toolName, toolDescription);
-        }
+        log.debug("Creating tool instance for ID [{}] {}: {}", toolId, toolName, toolDescription);
         setToolId(toolId);
         setToolName(toolName);
         setToolDescription(toolDescription);
@@ -219,8 +221,6 @@ public class Tool extends AbstractHibernateEntity {
     private void setResolver(final Class<? extends PreferenceEntityResolver> resolver) {
         _resolver = resolver;
     }
-
-    private static final Logger _log = LoggerFactory.getLogger(Tool.class);
 
     private String                                    _toolId;
     private String                                    _toolName;

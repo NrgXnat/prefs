@@ -18,7 +18,6 @@ import com.fasterxml.jackson.databind.type.CollectionType;
 import com.fasterxml.jackson.databind.type.MapType;
 import com.fasterxml.jackson.databind.type.TypeFactory;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Lists;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.NotImplementedException;
 import org.apache.commons.lang3.StringUtils;
@@ -31,6 +30,7 @@ import org.nrg.framework.exceptions.NrgServiceRuntimeException;
 import org.nrg.framework.scope.EntityId;
 import org.nrg.framework.services.SerializerService;
 import org.nrg.framework.utilities.OrderedProperties;
+import org.nrg.framework.utilities.StreamUtils;
 import org.nrg.prefs.annotations.NrgPreference;
 import org.nrg.prefs.annotations.NrgPreferenceBean;
 import org.nrg.prefs.entities.Preference;
@@ -65,6 +65,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
@@ -199,7 +200,7 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
      * @return The preferences for the current implementation as a map.
      *
      * @deprecated Preference beans are now themselves maps. This method calls the {@link #getPreferences(Set)} method.
-     * You can also call use streams or Guava methods to filter the bean itself as a map.
+     *         You can also call use streams or Guava methods to filter the bean itself as a map.
      */
     @Override
     @Deprecated
@@ -215,7 +216,7 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
      * @return The preferences for the current implementation as a map.
      *
      * @deprecated Preference beans are now themselves maps. This method calls the {@link #getPreferences(Set)} method.
-     * You can also call use streams or Guava methods to filter the bean itself as a map.
+     *         You can also call use streams or Guava methods to filter the bean itself as a map.
      */
     @Override
     @Deprecated
@@ -924,6 +925,10 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
         for (final String rawKey : rawKeys) {
             primaryKeys.add(getPreferencePrimaryKey(rawKey));
         }
+        // If the tool isn't strict, include all keys that may have been added
+        if (!getToolEntity().isStrict()) {
+            primaryKeys.addAll(super.keySet().stream().filter(key -> !primaryKeys.contains(key)).collect(Collectors.toSet()));
+        }
         return primaryKeys;
     }
 
@@ -1045,7 +1050,7 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
     }
 
     protected String getNamespacedPropertyId(final String key, final String... names) {
-        return String.join(NAMESPACE_DELIMITER, Lists.asList(resolveAlias(key), names));
+        return String.join(NAMESPACE_DELIMITER, StreamUtils.asList(resolveAlias(key), names));
     }
 
     protected PreferenceInfo getPreferenceInfo(final String preference) {
@@ -1149,12 +1154,7 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
     }
 
     private void processDefaultPreferences() {
-        final Tool tool;
-        if (!_preferenceService.getToolIds().contains(getToolId())) {
-            tool = _preferenceService.createTool(this);
-        } else {
-            tool = _preferenceService.getTool(getToolId());
-        }
+        final Tool tool = getToolEntity();
 
         final String       toolId                   = tool.getToolId();
         final List<String> preferenceIds            = new ArrayList<>();
@@ -1167,9 +1167,7 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
         }
 
         if (!_preferences.isEmpty()) {
-            if (log.isInfoEnabled()) {
-                log.info("Found {} default values to add to tool {}", _preferences.size(), getToolId());
-            }
+            log.info("Found {} default values to add to tool {}", _preferences.size(), getToolId());
             for (final String preference : _preferences.keySet()) {
                 final PreferenceInfo info = _preferences.get(preference);
 
@@ -1245,10 +1243,8 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
                     } catch (InvocationTargetException | IllegalAccessException e) {
                         throw new NrgServiceRuntimeException(NrgServiceError.ConfigurationError, "An error occurred invoking a method", e);
                     }
-                    if (log.isDebugEnabled()) {
-                        log.debug(" * {}: {}", preference, info);
-                    }
-                } else if (log.isDebugEnabled()) {
+                    log.debug(" * {}: {}", preference, info);
+                } else {
                     log.debug(" * {}: No default value specified", preference);
                 }
             }
@@ -1300,6 +1296,12 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
         for (final String preferenceId : preferenceIds) {
             getProperty(preferenceId);
         }
+    }
+
+    private Tool getToolEntity() {
+        return Optional.ofNullable(_toolEntity).orElseGet(() -> _toolEntity = _preferenceService.getToolIds().contains(getToolId())
+                                                                              ? _preferenceService.getTool(getToolId())
+                                                                              : _preferenceService.createTool(this));
     }
 
     private Properties cleanOverrides(final Properties properties) {
@@ -1366,7 +1368,7 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
             } catch (FileNotFoundException ignored) {
                 // Nothing to do here: we've already checked that the file exists.
             } catch (IOException e) {
-                log.warn("An error occurred attempting to read the file " + file.getAbsolutePath(), e);
+                log.warn("An error occurred attempting to read the file {}", file.getAbsolutePath(), e);
             }
         }
 
@@ -1496,7 +1498,7 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
         final Set<Method> methods = ReflectionUtils.getMethods(getClass(), new PreferencePropertyNamePredicate(preference));
         switch (methods.size()) {
             case 0:
-                final Tool tool = _preferenceService.getTool(getToolId());
+                final Tool tool = getToolEntity();
                 if (tool.isStrict()) {
                     log.error("No such property for {} preferences: {}", tool.getToolId(), preference);
                     return null;
@@ -1565,9 +1567,8 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
     private static final String COMMA_SPACE_SEPARATOR     = ", ";
     private static final String PREFERENCE_PATTERN_FORMAT = "^%s(" + NAMESPACE_DELIMITER + ".*)?$";
 
-    private       NrgPreferenceService _preferenceService;
-    private final ConfigPaths          _configFolderPaths;
-    private final OrderedProperties    _initPrefs;
+    private final ConfigPaths       _configFolderPaths;
+    private final OrderedProperties _initPrefs;
 
     private final Map<String, PreferenceInfo> _preferences        = new HashMap<>();
     private final Map<String, String>         _aliases            = new HashMap<>();
@@ -1577,6 +1578,8 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
     private final AtomicBoolean _resolverInitialized = new AtomicBoolean();
     private final AtomicBoolean _initFromConfig      = new AtomicBoolean();
 
+    private NrgPreferenceService                      _preferenceService;
+    private Tool                                      _toolEntity;
     private NrgPreferenceBean                         _annotation;
     private String                                    _toolId;
     private Class<? extends PreferenceEntityResolver> _resolver;

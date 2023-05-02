@@ -9,10 +9,6 @@
 
 package org.nrg.prefs.tools.beans;
 
-import com.google.common.base.Optional;
-import com.google.common.base.Predicate;
-import com.google.common.collect.Iterables;
-import com.google.common.collect.Lists;
 import org.apache.commons.lang3.StringUtils;
 import org.nrg.prefs.annotations.NrgPreference;
 import org.nrg.prefs.annotations.NrgPreferenceBean;
@@ -21,18 +17,21 @@ import org.nrg.prefs.exceptions.InvalidPreferenceName;
 import org.nrg.prefs.services.NrgPreferenceService;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @SuppressWarnings("WeakerAccess")
 @NrgPreferenceBean(toolId = "beanPreferenceBean",
                    toolName = "Bean preference bean",
                    description = "Manages preferences that are stored in a bean rather than a simple Java type.")
 public class BeanPrefsToolPreferenceBean extends AbstractPreferenceBean {
+    private static final long serialVersionUID = -8960701915886042317L;
+
     @Autowired
     public BeanPrefsToolPreferenceBean(final NrgPreferenceService preferenceService) {
-        super(preferenceService);
+        super(preferenceService, null, null);
     }
 
     @NrgPreference(defaultValue = "{'scpId':'CCIR','aeTitle':'CCIR','port':8104,'enabled':true}")
@@ -73,9 +72,9 @@ public class BeanPrefsToolPreferenceBean extends AbstractPreferenceBean {
     }
 
     public void setPrefC(final BeanPrefsToolPreference preference) throws InvalidPreferenceName {
-        final String scpId = preference.getScpId();
-        final List<BeanPrefsToolPreference> prefCs = getPrefCs();
-        final List<BeanPrefsToolPreference> newPrefCs = Lists.newArrayList();
+        final String                        scpId     = preference.getScpId();
+        final List<BeanPrefsToolPreference> prefCs    = getPrefCs();
+        final List<BeanPrefsToolPreference> newPrefCs = new ArrayList<>();
         for (final BeanPrefsToolPreference prefC : prefCs) {
             if (prefC.getScpId().equals(scpId)) {
                 newPrefCs.add(preference);
@@ -91,13 +90,8 @@ public class BeanPrefsToolPreferenceBean extends AbstractPreferenceBean {
     }
 
     public void deletePrefC(final String scpId) throws InvalidPreferenceName {
-        final List<BeanPrefsToolPreference> prefCs = getPrefCs();
-        final Optional<BeanPrefsToolPreference> target = Iterables.tryFind(prefCs, new Predicate<BeanPrefsToolPreference>() {
-            @Override
-            public boolean apply(@Nullable final BeanPrefsToolPreference preference) {
-                return preference != null && StringUtils.equals(scpId, preference.getScpId());
-            }
-        });
+        final List<BeanPrefsToolPreference>     prefCs = getPrefCs();
+        final Optional<BeanPrefsToolPreference> target = prefCs.stream().filter(preference -> preference != null && StringUtils.equals(scpId, preference.getScpId())).findFirst();
         if (target.isPresent()) {
             final BeanPrefsToolPreference deletion = target.get();
             prefCs.remove(deletion);

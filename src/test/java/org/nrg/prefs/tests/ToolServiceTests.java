@@ -9,78 +9,56 @@
 
 package org.nrg.prefs.tests;
 
-import com.google.common.collect.Lists;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.prefs.configuration.PreferenceServiceTestsConfiguration;
 import org.nrg.prefs.entities.Tool;
 import org.nrg.prefs.services.NrgPreferenceService;
 import org.nrg.prefs.services.ToolService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.annotation.Rollback;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.util.List;
-import java.util.Set;
+import java.util.stream.Collectors;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
 /**
  * Tests the NRG Hibernate tool service. This is a sanity test of the plumbing for the tool entity management. All
  * end-use operations should use an implementation of the {@link NrgPreferenceService} interface.
  */
-@RunWith(SpringJUnit4ClassRunner.class)
+@ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = PreferenceServiceTestsConfiguration.class)
-@Rollback
-@Transactional
 @Slf4j
 public class ToolServiceTests {
-    private ToolService _service;
+    public static final String SIMPLE_TOOL_ID          = "simpleTool";
+    public static final String SIMPLE_TOOL_NAME        = "Simple Tool";
+    public static final String SIMPLE_TOOL_DESCRIPTION = "This is the simplest tool of them all";
 
-    public ToolServiceTests() {
-        log.info("Creating test class");
-    }
+    private final ToolService _service;
 
     @Autowired
-    public void setToolService(final ToolService service) {
+    public ToolServiceTests(final ToolService service) {
         _service = service;
-    }
-
-    @Before
-    public void initialize() {
-        log.info("Initializing test class");
-    }
-
-    @After
-    public void teardown() {
-        log.info("Tearing down test class");
     }
 
     @Test
     public void testSimpleTool() {
         final Tool tool = _service.newEntity();
-        tool.setToolId("tool1");
-        tool.setToolName("Tool 1");
-        tool.setToolDescription("This is the first tool of them all!");
+        tool.setToolId(SIMPLE_TOOL_ID);
+        tool.setToolName(SIMPLE_TOOL_NAME);
+        tool.setToolDescription(SIMPLE_TOOL_DESCRIPTION);
         _service.create(tool);
 
-        final List<Tool>  tools   = Lists.newArrayList();
-        final Set<String> toolIds = _service.getToolIds();
-        for (final String toolId : toolIds) {
-            tools.add(_service.getByToolId(toolId));
-        }
-        assertTrue(tools.size() > 0);
+        final List<Tool> tools = _service.getToolIds().stream().map(_service::getByToolId).collect(Collectors.toList());
+        assertThat(tools).isNotNull().isNotEmpty();
 
         final Tool retrieved = _service.getByToolId(tool.getToolId());
-        assertEquals("tool1", retrieved.getToolId());
-        assertEquals("Tool 1", retrieved.getToolName());
-        assertEquals("This is the first tool of them all!", retrieved.getToolDescription());
-
+        assertThat(retrieved).isNotNull()
+                             .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_ID, SIMPLE_TOOL_ID)
+                             .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_NAME, SIMPLE_TOOL_NAME)
+                             .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_DESCRIPTION, SIMPLE_TOOL_DESCRIPTION);
     }
 }

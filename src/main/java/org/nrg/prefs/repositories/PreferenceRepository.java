@@ -9,8 +9,8 @@
 
 package org.nrg.prefs.repositories;
 
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.hibernate.Query;
 import org.nrg.framework.constants.Scope;
 import org.nrg.framework.orm.hibernate.AbstractHibernateDAO;
 import org.nrg.framework.scope.EntityId;
@@ -18,77 +18,65 @@ import org.nrg.prefs.entities.Preference;
 import org.nrg.prefs.entities.Tool;
 import org.springframework.stereotype.Repository;
 
+import javax.persistence.NoResultException;
+import javax.persistence.TypedQuery;
+import javax.persistence.criteria.CriteriaBuilder;
+import javax.persistence.criteria.CriteriaQuery;
+import javax.persistence.criteria.Join;
+import javax.persistence.criteria.JoinType;
+import javax.persistence.criteria.Predicate;
+import javax.persistence.criteria.Root;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Manages preferences within the preferences service framework.
  */
-@SuppressWarnings("JpaQlInspection")
 @Repository
+@Slf4j
 public class PreferenceRepository extends AbstractHibernateDAO<Preference> {
-
-    public static final String PREFS_BY_TOOL_AND_ENTITY      = "SELECT pref FROM Preference pref LEFT JOIN pref.tool Tool WHERE Tool.toolId = :toolId AND pref.scope = :scope";
-    public static final String PREFS_BY_TOOL_PREF_AND_ENTITY = "SELECT pref FROM Preference pref LEFT JOIN pref.tool Tool WHERE Tool.toolId = :toolId AND pref.name = :name AND pref.scope = :scope";
-    public static final String PREF_ENTITY_WHERE             = " AND pref.entityId = :entityId";
-
     public Preference findByToolIdNameAndEntity(final String toolId, final String preferenceName, final Scope scope, final String entityId) {
-        final boolean hasEntityId = StringUtils.isNotBlank(entityId);
-        final Query query = getSession().createQuery(PREFS_BY_TOOL_PREF_AND_ENTITY + getEntityWhere(hasEntityId))
-                                        .setString("toolId", toolId)
-                                        .setString("name", preferenceName)
-                                        .setInteger("scope", scope == null ? EntityId.Default.getScope().ordinal() : scope.ordinal()).setCacheable(true);
-        if (hasEntityId) {
-            query.setString("entityId", resolveEntityId(entityId));
+        try {
+            return getPreferenceQuery(toolId, preferenceName, scope, entityId).getSingleResult();
+        } catch (NoResultException e) {
+            log.info("No preference found for tool ID {}, preference {}, scope {}, and entity ID {}", toolId, preferenceName, scope, entityId);
+            return null;
         }
-
-        return getEntityFromResult(query.uniqueResult());
     }
 
     @SuppressWarnings("unused")
     public Preference findByToolNameAndEntity(final Tool tool, final String preferenceName, final Scope scope, final String entityId) {
-        // TODO: This doesn't work. It seems like a bug. With two tools, this will find existing preferences for the first tool when trying to create preferences for the second, even though the tool is set to the second instance.
-        // private static final String[] EXCLUDE_PROPERTY = new String[]{"id", "enabled", "created", "timestamp", "disabled", "value"};
-        // final Preference example = new Preference();
-        // example.setTool(tool);
-        // example.setName(preferenceName);
-        // final List<Preference> found = findByExample(example, EXCLUDE_PROPERTY);
-        // if (found.size() == 0) {
-        //     return null;
-        // }
-        // return found.get(0);
         return findByToolIdNameAndEntity(tool.getToolId(), preferenceName, scope, entityId);
     }
 
     public List<Preference> findByToolIdAndEntity(final String toolId, final Scope scope, final String entityId) {
-        final boolean hasEntityId = StringUtils.isNotBlank(entityId);
-        final Query query = getSession().createQuery(PREFS_BY_TOOL_AND_ENTITY + (getEntityWhere(hasEntityId)))
-                                        .setString("toolId", toolId)
-                                        .setInteger("scope", scope == null ? EntityId.Default.getScope().ordinal() : scope.ordinal());
-        if (hasEntityId) {
-            query.setString("entityId", resolveEntityId(entityId));
+        return getPreferenceQuery(toolId, null, scope, entityId).getResultList();
+    }
+
+    private TypedQuery<Preference> getPreferenceQuery(final String toolId, final String preferenceName, final Scope scope, final String entityId) {
+        int resolvedScope = scope == null ? EntityId.Default.getScope().ordinal() : scope.ordinal();
+
+        CriteriaBuilder           criteriaBuilder = getEntityManager().getCriteriaBuilder();
+        CriteriaQuery<Preference> criteriaQuery   = criteriaBuilder.createQuery(Preference.class);
+
+        Root<Preference>       root = criteriaQuery.from(Preference.class);
+        Join<Preference, Tool> join = root.join("tool", JoinType.LEFT);
+
+        List<Predicate> predicates = new ArrayList<>();
+        predicates.add(criteriaBuilder.equal(root.get(Preference.PROPERTY_SCOPE), resolvedScope));
+        predicates.add(criteriaBuilder.equal(join.get(Tool.PROPERTY_TOOL_ID), toolId));
+        if (StringUtils.isNotBlank(preferenceName)) {
+            predicates.add(criteriaBuilder.equal(root.get(Preference.PROPERTY_NAME), preferenceName));
+        }
+        if (StringUtils.isNotBlank(entityId)) {
+            predicates.add(criteriaBuilder.equal(root.get(Preference.PROPERTY_ENTITY_ID), resolveEntityId(entityId)));
         }
 
-        @SuppressWarnings("all")
-        final List results = query.list();
-        if (results == null || results.size() == 0) {
-            return new ArrayList<>();
-        }
-        final List<Preference> preferences = new ArrayList<>();
-        for (final Object result : results) {
-            final Preference preference = getEntityFromResult(result);
-            if (preference != null) {
-                preferences.add(preference);
-            }
-        }
-        return preferences;
+        criteriaQuery.where(criteriaBuilder.and(predicates.toArray(predicates.toArray(new Predicate[0]))));
+        return getEntityManager().createQuery(criteriaQuery);
     }
 
     private static String resolveEntityId(final String entityId) {
         return StringUtils.isBlank(entityId) ? EntityId.Default.getEntityId() : entityId;
-    }
-
-    private static String getEntityWhere(final boolean hasEntityId) {
-        return hasEntityId ? PREF_ENTITY_WHERE : "";
     }
 }

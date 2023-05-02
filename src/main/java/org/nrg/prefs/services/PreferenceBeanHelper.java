@@ -9,20 +9,20 @@
 
 package org.nrg.prefs.services;
 
-import com.google.common.collect.Lists;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.nrg.framework.exceptions.NotConcreteTypeException;
 import org.nrg.framework.exceptions.NotParameterizedTypeException;
 import org.nrg.framework.exceptions.NrgServiceError;
 import org.nrg.framework.exceptions.NrgServiceRuntimeException;
 import org.nrg.framework.utilities.BasicXnatResourceLocator;
+import org.nrg.framework.utilities.PropertiesUtils;
+import org.nrg.framework.utilities.Reflection;
 import org.nrg.prefs.annotations.NrgPreference;
 import org.nrg.prefs.annotations.NrgPreferenceBean;
 import org.nrg.prefs.beans.AbstractPreferenceBean;
 import org.nrg.prefs.entities.PreferenceInfo;
 import org.reflections.ReflectionUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.core.io.Resource;
 
@@ -31,15 +31,27 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
 import java.util.regex.Matcher;
 
-import static org.nrg.framework.utilities.Reflection.*;
+import static org.nrg.framework.utilities.Reflection.PATTERN_PROPERTY;
+import static org.nrg.framework.utilities.Reflection.getClassesFromParameterizedType;
+import static org.nrg.framework.utilities.Reflection.getGetter;
+import static org.nrg.framework.utilities.Reflection.getSetter;
+import static org.nrg.framework.utilities.Reflection.isGetter;
+import static org.nrg.framework.utilities.Reflection.isSetter;
 import static org.reflections.ReflectionUtils.withAnnotation;
 
 /**
  * Utility methods for working with preference beans.
  */
+@Slf4j
 public class PreferenceBeanHelper {
 
     /**
@@ -51,7 +63,7 @@ public class PreferenceBeanHelper {
      * @return The preferences found on the class, stored by the preference property or name.
      */
     public static Map<String, PreferenceInfo> getPreferenceInfoMap(final Class<? extends AbstractPreferenceBean> clazz) {
-        final String uri = clazz.getAnnotation(NrgPreferenceBean.class).properties();
+        final String     uri      = clazz.getAnnotation(NrgPreferenceBean.class).properties();
         final Properties defaults = new Properties();
         if (StringUtils.isNotBlank(uri)) {
             try {
@@ -61,46 +73,46 @@ public class PreferenceBeanHelper {
                     }
                 }
             } catch (FileNotFoundException e) {
-                _log.info("Didn't find the properties bundle specified by the URI {} on the class {}, proceeding without initializing.", uri, clazz.getName());
+                log.info("Didn't find the properties bundle specified by the URI {} on the class {}, proceeding without initializing.", uri, clazz.getName());
             } catch (IOException e) {
                 throw new NrgServiceRuntimeException(NrgServiceError.ConfigurationError, "Unable to load the properties bundle specified by the URI " + uri + " on the class " + clazz.getName(), e);
             }
         }
-        final Map<String, PreferenceInfo> preferences = new HashMap<>();
-        @SuppressWarnings("unchecked") final Set<Method> properties = ReflectionUtils.getAllMethods(clazz, withAnnotation(NrgPreference.class));
+        final Map<String, PreferenceInfo>                preferences = new HashMap<>();
+        @SuppressWarnings("unchecked") final Set<Method> properties  = ReflectionUtils.getAllMethods(clazz, withAnnotation(NrgPreference.class));
         for (final Method method : properties) {
             final NrgPreference annotation = method.getAnnotation(NrgPreference.class);
-            final String name;
-            final String property;
-            final Class<?> type;
-            final Type genericType;
-            final Method getter;
-            final Method setter;
+            final String        name;
+            final String        property;
+            final Class<?>      type;
+            final Type          genericType;
+            final Method        getter;
+            final Method        setter;
             if (isGetter(method)) {
-                name = propertize(method.getName());
-                property = annotation.property();
-                type = method.getReturnType();
+                name        = PropertiesUtils.propertize(method.getName());
+                property    = annotation.property();
+                type        = method.getReturnType();
                 genericType = method.getGenericReturnType();
-                getter = method;
-                setter = getSetter(clazz, name);
+                getter      = method;
+                setter      = getSetter(clazz, name);
             } else if (isSetter(method)) {
                 final Class<?>[] parameterTypes = method.getParameterTypes();
                 if (parameterTypes.length != 1) {
                     throw new NrgServiceRuntimeException(NrgServiceError.ConfigurationError, "You can't annotate the " + method.getName() + "() method with " + parameterTypes.length + " parameters: it must have one and only one parameter.");
                 }
-                name = propertize(method.getName());
-                property = annotation.property();
-                type = parameterTypes[0];
+                name        = PropertiesUtils.propertize(method.getName());
+                property    = annotation.property();
+                type        = parameterTypes[0];
                 genericType = method.getGenericParameterTypes()[0];
-                setter = method;
-                getter = getGetter(clazz, name);
+                setter      = method;
+                getter      = getGetter(clazz, name);
             } else {
                 throw new NrgServiceRuntimeException(NrgServiceError.ConfigurationError, "The " + method.getName() + "() method doesn't appear to be a getter or a setter, but is annotated anyway. Only getter and setter methods should be annotated.");
             }
 
-            final boolean isArray = type.isArray();
-            final boolean isList = List.class.isAssignableFrom(type);
-            final boolean isMap = Map.class.isAssignableFrom(type);
+            final boolean isArray      = type.isArray();
+            final boolean isList       = List.class.isAssignableFrom(type);
+            final boolean isMap        = Map.class.isAssignableFrom(type);
             final boolean isProperties = Properties.class.isAssignableFrom(type);
 
             // If this is a list or a map, then the type should be the type of map and the generic type should be the
@@ -164,30 +176,30 @@ public class PreferenceBeanHelper {
      * is populated with the name of preference that contains aliases, along with a list of all aliases. This allows for
      * easily checking whether a preference already exists under one of the given aliases.
      *
-     * @param preferences           The preferences to sort by aliases.
-     * @param aliases               A map of all preferences that have aliases, keyed by the alias names.
-     * @param aliasedPreferences    A map of preference names with a list of applicable aliases.
+     * @param preferences        The preferences to sort by aliases.
+     * @param aliases            A map of all preferences that have aliases, keyed by the alias names.
+     * @param aliasedPreferences A map of preference names with a list of applicable aliases.
      */
     public static void getAliases(final Collection<PreferenceInfo> preferences, final Map<String, String> aliases, final Map<String, List<String>> aliasedPreferences) {
         for (final PreferenceInfo preference : preferences) {
             for (final String alias : preference.getAliases()) {
                 aliases.put(alias, preference.getProperty());
-                final String property = preference.getProperty();
-                if (!aliasedPreferences.containsKey(property)) {
-                    aliasedPreferences.put(property, Lists.<String>newArrayList());
-                }
-                aliasedPreferences.get(property).add(alias);
+                aliasedPreferences.computeIfAbsent(preference.getProperty(), (property) -> new ArrayList<>()).add(alias);
             }
         }
     }
 
+    /**
+     * Converts method names that start with <b>get</b>, <b>is</b> or <b>set</b> to a property name, e.g. <b>seeFoo</b>
+     * becomes <b>foo</b>.
+     *
+     * @param name The method name to propertize.
+     *
+     * @return The propertized method name.
+     *
+     * @deprecated Use {@link PropertiesUtils#propertize(String)} instead.
+     */
     public static String propertize(final String name) {
-        final Matcher matcher = PATTERN_PROPERTY.matcher(name);
-        if (!matcher.matches()) {
-            return name;
-        }
-        return StringUtils.uncapitalize(matcher.group("property"));
+        return PropertiesUtils.propertize(name);
     }
-
-    private static final Logger _log = LoggerFactory.getLogger(PreferenceBeanHelper.class);
 }
