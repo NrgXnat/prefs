@@ -200,7 +200,7 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
      * @return The preferences for the current implementation as a map.
      *
      * @deprecated Preference beans are now themselves maps. This method calls the {@link #getPreferences(Set)} method.
-     *         You can also call use streams or Guava methods to filter the bean itself as a map.
+     * You can also call use streams or Guava methods to filter the bean itself as a map.
      */
     @Override
     @Deprecated
@@ -216,7 +216,7 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
      * @return The preferences for the current implementation as a map.
      *
      * @deprecated Preference beans are now themselves maps. This method calls the {@link #getPreferences(Set)} method.
-     *         You can also call use streams or Guava methods to filter the bean itself as a map.
+     * You can also call use streams or Guava methods to filter the bean itself as a map.
      */
     @Override
     @Deprecated
@@ -1184,13 +1184,12 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
                                                    ? initializationValue
                                                    : info.getDefaultValue());
 
-                    if (log.isDebugEnabled()) {
-                        final String message = hasOverrideValue
-                                               ? "Found preference override value for property {} with value {}." :
-                                               (hasInitializationValue
-                                                ? "Found initialization override value for property {} with value {}."
-                                                : "Setting property {} to default value of {}.");
-                        log.debug(message, preference, defaultValue);
+                    if (hasOverrideValue) {
+                        log.debug("Found preference override value for property {} with value {}.", preference, defaultValue);
+                    } else if (hasInitializationValue) {
+                        log.debug("Found initialization override value for property {} with value {}.", preference, defaultValue);
+                    } else {
+                        log.debug("Setting property {} to default value of {}.", preference, defaultValue);
                     }
 
                     try {

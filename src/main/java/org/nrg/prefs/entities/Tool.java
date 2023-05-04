@@ -189,16 +189,11 @@ public class Tool extends AbstractHibernateEntity {
     }
 
     @Override
-    public boolean equals(final Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof Tool)) {
+    public boolean equals(final Object object) {
+        if (!super.equals(object)) {
             return false;
         }
-
-        final Tool tool = (Tool) o;
-
+        final Tool tool = (Tool) object;
         return StringUtils.equals(_toolId, tool._toolId) &&
                StringUtils.equals(_toolName, tool._toolName) &&
                StringUtils.equals(_toolDescription, tool._toolDescription);
