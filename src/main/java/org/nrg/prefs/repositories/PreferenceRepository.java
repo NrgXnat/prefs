@@ -56,7 +56,7 @@ public class PreferenceRepository extends AbstractHibernateDAO<Preference> {
     private TypedQuery<Preference> getPreferenceQuery(final String toolId, final String preferenceName, final Scope scope, final String entityId) {
         int resolvedScope = scope == null ? EntityId.Default.getScope().ordinal() : scope.ordinal();
 
-        CriteriaBuilder           criteriaBuilder = getEntityManager().getCriteriaBuilder();
+        CriteriaBuilder           criteriaBuilder = getCriteriaBuilder();
         CriteriaQuery<Preference> criteriaQuery   = criteriaBuilder.createQuery(Preference.class);
 
         Root<Preference>       root = criteriaQuery.from(Preference.class);
@@ -73,7 +73,7 @@ public class PreferenceRepository extends AbstractHibernateDAO<Preference> {
         }
 
         criteriaQuery.where(criteriaBuilder.and(predicates.toArray(predicates.toArray(new Predicate[0]))));
-        return getEntityManager().createQuery(criteriaQuery);
+        return createQuery(criteriaQuery);
     }
 
     private static String resolveEntityId(final String entityId) {
