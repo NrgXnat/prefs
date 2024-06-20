@@ -10,11 +10,10 @@
 package org.nrg.prefs.transformers;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import lombok.extern.slf4j.Slf4j;
 import org.nrg.framework.generics.AbstractParameterizedWorker;
 import org.nrg.framework.services.SerializerService;
 import org.nrg.prefs.entities.PreferenceInfo;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.lang.reflect.Array;
@@ -27,6 +26,7 @@ import java.util.Map;
  *
  * @param <T> The type that this transformer can create from a serialized instance.
  */
+@Slf4j
 public abstract class AbstractPreferenceTransformer<T> extends AbstractParameterizedWorker<T> implements PreferenceTransformer<T> {
     protected AbstractPreferenceTransformer(final SerializerService serializer) {
         _serializer = serializer;
@@ -89,7 +89,7 @@ public abstract class AbstractPreferenceTransformer<T> extends AbstractParameter
             }
             return list;
         } catch (IOException e) {
-            _log.warn("An error occurred attempting to deserialize the preference value: " + serialized, e);
+            log.warn("An error occurred attempting to deserialize the preference value: {}", serialized, e);
             return null;
         }
     }
@@ -101,8 +101,6 @@ public abstract class AbstractPreferenceTransformer<T> extends AbstractParameter
     public Map<String, T> mapOf(final String serialized) {
         throw new UnsupportedOperationException();
     }
-
-    private static final Logger _log = LoggerFactory.getLogger(AbstractPreferenceTransformer.class);
 
     private final SerializerService _serializer;
 }

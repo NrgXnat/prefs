@@ -9,9 +9,10 @@
 
 package org.nrg.prefs.events;
 
-import com.google.common.collect.Sets;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Set;
 
 /**
@@ -20,13 +21,14 @@ import java.util.Set;
  * simple string check: no regular expressions, partial comparisons, or wild cards are supported. To support more
  * complex matching, you can override this default implementation in your specific method implementation.
  */
+@Slf4j
 public abstract class AbstractPreferenceHandlerMethod implements PreferenceHandlerMethod {
     /**
      * {@inheritDoc}
      */
     @Override
     public Set<String> findHandledPreferences(final Collection<String> preferences) {
-        final Set<String> handled = Sets.newHashSet(preferences);
+        final Set<String> handled = new HashSet<>(preferences);
         handled.retainAll(getHandledPreferences());
         return handled;
     }

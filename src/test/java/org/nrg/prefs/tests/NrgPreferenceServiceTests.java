@@ -9,227 +9,262 @@
 
 package org.nrg.prefs.tests;
 
-import com.google.common.collect.Lists;
-import com.google.common.collect.Sets;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import lombok.extern.slf4j.Slf4j;
+import org.assertj.core.api.AssertionsForClassTypes;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.constants.Scope;
-import org.nrg.framework.exceptions.NrgServiceException;
 import org.nrg.prefs.configuration.PreferenceServiceTestsConfiguration;
 import org.nrg.prefs.entities.Preference;
 import org.nrg.prefs.entities.Tool;
 import org.nrg.prefs.services.NrgPreferenceService;
+import org.nrg.prefs.services.PreferenceService;
 import org.nrg.prefs.services.ToolService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.test.annotation.Rollback;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import javax.inject.Inject;
-import java.util.List;
+import java.util.Arrays;
 import java.util.Properties;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-import static java.util.Collections.emptySet;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
 /**
  * Tests the NRG Hibernate preference service. This is a sanity test of the plumbing for the preference entity
  * management. All end-use operations should use an implementation of the {@link NrgPreferenceService} interface.
  */
-@RunWith(SpringJUnit4ClassRunner.class)
+@ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = PreferenceServiceTestsConfiguration.class)
-@Rollback
-@Transactional
+@Slf4j
 public class NrgPreferenceServiceTests {
-    public NrgPreferenceServiceTests() {
-        _log.info("Creating test class");
+    private static final String      TOOL_ID_2           = "tool2";
+    private static final String      TOOL_NAME_2         = "Tool 2";
+    private static final String      ENTITY_ID_NONE      = "";
+    private static final String      ENTITY_ID_PROJECT_1 = "project1";
+    private static final String      PREFERENCE_ID_1     = "Preference1";
+    private static final String      PREFERENCE_ID_2     = "Preference2";
+    private static final String      PREFERENCE_ID_3     = "Preference3";
+    private static final String      PREFERENCE_ID_4     = "Preference4";
+    private static final String      VALUE_1_1           = "Value1_1";
+    private static final String      VALUE_2_1           = "Value2_1";
+    private static final String      VALUE_3_1           = "Value3_1";
+    private static final String      VALUE_1_2           = "Value1_2";
+    private static final String      VALUE_2_2           = "Value2_2";
+    private static final String      VALUE_4_2           = "Value4_2";
+    private static final Set<String> COMPARE_SET_1       = Stream.of(PREFERENCE_ID_1, PREFERENCE_ID_2, PREFERENCE_ID_3).collect(Collectors.toSet());
+    private static final Set<String> COMPARE_SET_2       = Stream.of(PREFERENCE_ID_1, PREFERENCE_ID_2, PREFERENCE_ID_4).collect(Collectors.toSet());
+
+    private final ToolService          _toolService;
+    private final NrgPreferenceService _prefService;
+    private final PreferenceService    _preferenceService;
+
+    @Autowired
+    public NrgPreferenceServiceTests(final ToolService toolService, final NrgPreferenceService prefService, final PreferenceService preferenceService) {
+        _toolService       = toolService;
+        _prefService       = prefService;
+        _preferenceService = preferenceService;
     }
 
-    @Before
+    @BeforeEach
     public void initialize() {
-        _log.info("Initializing test class");
+        log.info("Initializing test class");
         final Tool tool = _toolService.newEntity();
-        tool.setToolId("tool2");
-        tool.setToolName("Tool 2");
+        tool.setToolId(TOOL_ID_2);
+        tool.setToolName(TOOL_NAME_2);
         _toolService.create(tool);
 
-        _prefService.create("tool2", "Preference1", Scope.Site, "", "Value1_1");
-        _prefService.create("tool2", "Preference2", Scope.Site, "", "Value2_1");
-        _prefService.create("tool2", "Preference3", Scope.Site, "", "Value3_1");
+        _prefService.create(TOOL_ID_2, PREFERENCE_ID_1, Scope.Site, ENTITY_ID_NONE, VALUE_1_1);
+        _prefService.create(TOOL_ID_2, PREFERENCE_ID_2, Scope.Site, ENTITY_ID_NONE, VALUE_2_1);
+        _prefService.create(TOOL_ID_2, PREFERENCE_ID_3, Scope.Site, ENTITY_ID_NONE, VALUE_3_1);
 
-        _prefService.create("tool2", "Preference1", Scope.Project, "project1", "Value1_2");
-        _prefService.create("tool2", "Preference2", Scope.Project, "project1", "Value2_2");
-        _prefService.create("tool2", "Preference4", Scope.Project, "project1", "Value4_2");
+        _prefService.create(TOOL_ID_2, PREFERENCE_ID_1, Scope.Project, ENTITY_ID_PROJECT_1, VALUE_1_2);
+        _prefService.create(TOOL_ID_2, PREFERENCE_ID_2, Scope.Project, ENTITY_ID_PROJECT_1, VALUE_2_2);
+        _prefService.create(TOOL_ID_2, PREFERENCE_ID_4, Scope.Project, ENTITY_ID_PROJECT_1, VALUE_4_2);
     }
 
-    @After
+    @AfterEach
     public void teardown() {
-        _log.info("Tearing down test class");
+        log.info("Tearing down test class");
+        _preferenceService.getAll().forEach(_preferenceService::delete);
+        _toolService.getAll().forEach(_toolService::delete);
     }
 
     @Test
-    public void getSitePreference() throws NrgServiceException {
-        final Preference retrievedPreference = _prefService.getPreference("tool2", "Preference1", Scope.Site, "");
-        assertEquals("tool2", retrievedPreference.getTool().getToolId());
-        assertEquals("Tool 2", retrievedPreference.getTool().getToolName());
-        assertEquals("Preference1", retrievedPreference.getName());
-        assertEquals("Value1_1", retrievedPreference.getValue());
+    public void getSitePreference() {
+        final Preference retrievedPreference1 = _prefService.getPreference(TOOL_ID_2, PREFERENCE_ID_1, Scope.Site, ENTITY_ID_NONE);
+        assertThat(retrievedPreference1).isNotNull()
+                                        .hasFieldOrPropertyWithValue(Preference.PROPERTY_NAME, PREFERENCE_ID_1)
+                                        .hasFieldOrPropertyWithValue(Preference.PROPERTY_VALUE, VALUE_1_1)
+                                        .extracting(Preference::getTool)
+                                        .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_ID, TOOL_ID_2)
+                                        .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_NAME, TOOL_NAME_2);
 
-        final Preference retrievedPreference2 = _prefService.getPreference("tool2", "Preference1");
-        assertEquals("tool2", retrievedPreference2.getTool().getToolId());
-        assertEquals("Tool 2", retrievedPreference2.getTool().getToolName());
-        assertEquals("Preference1", retrievedPreference2.getName());
-        assertEquals("Value1_1", retrievedPreference2.getValue());
+        final Preference retrievedPreference2 = _prefService.getPreference(TOOL_ID_2, PREFERENCE_ID_1);
+        assertThat(retrievedPreference2).isNotNull()
+                                        .hasFieldOrPropertyWithValue(Preference.PROPERTY_NAME, PREFERENCE_ID_1)
+                                        .hasFieldOrPropertyWithValue(Preference.PROPERTY_VALUE, VALUE_1_1)
+                                        .extracting(Preference::getTool)
+                                        .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_ID, TOOL_ID_2)
+                                        .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_NAME, TOOL_NAME_2);
     }
 
     @Test
-    public void getProjectPreferenceWithStoredProjectPreference() throws NrgServiceException {
-        final Preference retrievedPreference = _prefService.getPreference("tool2", "Preference1", Scope.Project, "project1");
-        assertEquals("tool2", retrievedPreference.getTool().getToolId());
-        assertEquals("Tool 2", retrievedPreference.getTool().getToolName());
-        assertEquals("Preference1", retrievedPreference.getName());
-        assertEquals("Value1_2", retrievedPreference.getValue());
+    public void getProjectPreferenceWithStoredProjectPreference() {
+        final Preference retrievedPreference = _prefService.getPreference(TOOL_ID_2, PREFERENCE_ID_1, Scope.Project, ENTITY_ID_PROJECT_1);
+        AssertionsForClassTypes.assertThat(retrievedPreference).isNotNull()
+                               .hasFieldOrPropertyWithValue(Preference.PROPERTY_NAME, PREFERENCE_ID_1)
+                               .hasFieldOrPropertyWithValue(Preference.PROPERTY_VALUE, VALUE_1_2)
+                               .extracting(Preference::getTool)
+                               .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_ID, TOOL_ID_2)
+                               .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_NAME, TOOL_NAME_2);
     }
 
     @Test
-    public void getProjectPreferenceWithStoredProjectPreferenceButNotThisOne() throws NrgServiceException {
-        final Preference retrievedPreference = _prefService.getPreference("tool2", "Preference3", Scope.Project, "project1");
-        assertEquals("tool2", retrievedPreference.getTool().getToolId());
-        assertEquals("Tool 2", retrievedPreference.getTool().getToolName());
-        assertEquals("Preference3", retrievedPreference.getName());
-        assertEquals("Value3_1", retrievedPreference.getValue());
+    public void getProjectPreferenceWithStoredProjectPreferenceButNotThisOne() {
+        final Preference retrievedPreference = _prefService.getPreference(TOOL_ID_2, PREFERENCE_ID_3, Scope.Project, ENTITY_ID_PROJECT_1);
+        AssertionsForClassTypes.assertThat(retrievedPreference).isNotNull()
+                               .hasFieldOrPropertyWithValue(Preference.PROPERTY_NAME, PREFERENCE_ID_3)
+                               .hasFieldOrPropertyWithValue(Preference.PROPERTY_VALUE, VALUE_3_1)
+                               .extracting(Preference::getTool)
+                               .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_ID, TOOL_ID_2)
+                               .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_NAME, TOOL_NAME_2);
     }
 
     @Test
-    public void getProjectPreferenceWithNoProjectPreference() throws NrgServiceException {
-        final Preference retrievedPreference = _prefService.getPreference("tool2", "Preference1", Scope.Project, "project2");
-        assertEquals("tool2", retrievedPreference.getTool().getToolId());
-        assertEquals("Tool 2", retrievedPreference.getTool().getToolName());
-        assertEquals("Preference1", retrievedPreference.getName());
-        assertEquals("Value1_1", retrievedPreference.getValue());
+    public void getProjectPreferenceWithNoProjectPreference() {
+        final Preference retrievedPreference = _prefService.getPreference(TOOL_ID_2, PREFERENCE_ID_1, Scope.Project, "project2");
+        AssertionsForClassTypes.assertThat(retrievedPreference).isNotNull()
+                               .hasFieldOrPropertyWithValue(Preference.PROPERTY_NAME, PREFERENCE_ID_1)
+                               .hasFieldOrPropertyWithValue(Preference.PROPERTY_VALUE, VALUE_1_1)
+                               .extracting(Preference::getTool)
+                               .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_ID, TOOL_ID_2)
+                               .hasFieldOrPropertyWithValue(Tool.PROPERTY_TOOL_NAME, TOOL_NAME_2);
     }
 
     @Test
-    public void getSitePreferenceValue() throws NrgServiceException {
-        final String prefValue = _prefService.getPreferenceValue("tool2", "Preference1", Scope.Site, "");
-        assertEquals("Value1_1", prefValue);
+    public void getSitePreferenceValue() {
+        final String prefValue1 = _prefService.getPreferenceValue(TOOL_ID_2, PREFERENCE_ID_1, Scope.Site, ENTITY_ID_NONE);
+        assertThat(prefValue1).isNotNull()
+                              .isNotBlank()
+                              .isEqualTo(VALUE_1_1);
 
-        final String prefValue2 = _prefService.getPreferenceValue("tool2", "Preference1");
-        assertEquals("Value1_1", prefValue2);
+        final String prefValue2 = _prefService.getPreferenceValue(TOOL_ID_2, PREFERENCE_ID_1);
+        assertThat(prefValue2).isNotNull()
+                              .isNotBlank()
+                              .isEqualTo(VALUE_1_1);
     }
 
     @Test
-    public void getProjectPreferenceValueWithStoredProjectPreference() throws NrgServiceException {
-        final String prefValue = _prefService.getPreferenceValue("tool2", "Preference1", Scope.Project, "project1");
-        assertEquals("Value1_2", prefValue);
+    public void getProjectPreferenceValueWithStoredProjectPreference() {
+        final String prefValue = _prefService.getPreferenceValue(TOOL_ID_2, PREFERENCE_ID_1, Scope.Project, ENTITY_ID_PROJECT_1);
+        assertThat(prefValue).isNotNull()
+                             .isNotBlank()
+                             .isEqualTo(VALUE_1_2);
     }
 
     @Test
-    public void getProjectPreferenceValueWithNoProjectPreference() throws NrgServiceException {
-        final String prefValue = _prefService.getPreferenceValue("tool2", "Preference1", Scope.Project, "project2");
-        assertEquals("Value1_1", prefValue);
+    public void getProjectPreferenceValueWithNoProjectPreference() {
+        final String prefValue = _prefService.getPreferenceValue(TOOL_ID_2, PREFERENCE_ID_1, Scope.Project, "project2");
+        assertThat(prefValue).isNotNull()
+                             .isNotBlank()
+                             .isEqualTo(VALUE_1_1);
     }
 
     @Test
-    public void getSiteToolPropertyNames() throws NrgServiceException {
-        final Set<String> toolNames = _prefService.getToolPropertyNames("tool2", Scope.Site, "");
-        final Set<String> compareSet = Sets.newHashSet("Preference1", "Preference2", "Preference3");
-        assertEquals(compareSet.size(), toolNames.size());
-        assertTrue(toolNames.containsAll(compareSet));
+    public void getSiteToolPropertyNames() {
+        final Set<String> toolNames = _prefService.getToolPropertyNames(TOOL_ID_2, Scope.Site, ENTITY_ID_NONE);
+        assertThat(toolNames).isNotNull()
+                             .isNotEmpty()
+                             .hasSize(3)
+                             .containsAll(COMPARE_SET_1);
     }
 
     @Test
-    public void getProjectToolPropertyNamesWithStoredProjectPreference() throws NrgServiceException {
-        final Set<String> toolNames = _prefService.getToolPropertyNames("tool2", Scope.Project, "project1");
-        final Set<String> compareSet = Sets.newHashSet("Preference1", "Preference2", "Preference4");
-        assertEquals(compareSet.size(), toolNames.size());
-        assertTrue(toolNames.containsAll(compareSet));
+    public void getProjectToolPropertyNamesWithStoredProjectPreference() {
+        final Set<String> toolNames = _prefService.getToolPropertyNames(TOOL_ID_2, Scope.Project, ENTITY_ID_PROJECT_1);
+        assertThat(toolNames)
+                .isNotNull()
+                .isNotEmpty()
+                .hasSize(3)
+                .containsAll(COMPARE_SET_2);
     }
 
     @Test
-    public void getProjectToolPropertyNamesWithNoProjectPreference() throws NrgServiceException {
-        final Set<String> toolNames = _prefService.getToolPropertyNames("tool2", Scope.Project, "project2");
-        final Set<String> compareSet = Sets.newHashSet();
-        assertEquals(compareSet.size(), toolNames.size());
-        assertTrue(toolNames.containsAll(compareSet));
+    public void getProjectToolPropertyNamesWithNoProjectPreference() {
+        final Set<String> toolNames = _prefService.getToolPropertyNames(TOOL_ID_2, Scope.Project, "project2");
+        assertThat(toolNames)
+                .isNotNull()
+                .isEmpty();
     }
 
     @Test
-    public void getSiteToolProperties() throws NrgServiceException {
+    public void getSiteToolProperties() {
         Properties compareProps = new Properties();
-        compareProps.setProperty("Preference1", "Value1_1");
-        compareProps.setProperty("Preference2", "Value2_1");
-        compareProps.setProperty("Preference3", "Value3_1");
+        compareProps.setProperty(PREFERENCE_ID_1, VALUE_1_1);
+        compareProps.setProperty(PREFERENCE_ID_2, VALUE_2_1);
+        compareProps.setProperty(PREFERENCE_ID_3, VALUE_3_1);
 
-        final Properties props = _prefService.getToolProperties("tool2", Scope.Site, "");
-        assertEquals(compareProps.size(), props.size());
-        assertTrue(compareProps.keySet().containsAll(props.keySet()));
-        assertTrue(compareProps.entrySet().containsAll(props.entrySet()));
+        final Properties props = _prefService.getToolProperties(TOOL_ID_2, Scope.Site, ENTITY_ID_NONE);
+        assertThat(props).isNotNull()
+                         .isNotEmpty()
+                         .hasSize(3)
+                         .containsExactlyInAnyOrderEntriesOf(compareProps);
     }
 
     @Test
-    public void getProjectToolPropertiesWithStoredProjectPreference() throws NrgServiceException {
+    public void getProjectToolPropertiesWithStoredProjectPreference() {
         final Properties compareProps = new Properties();
-        compareProps.setProperty("Preference1", "Value1_2");
-        compareProps.setProperty("Preference2", "Value2_2");
-        compareProps.setProperty("Preference4", "Value4_2");
+        compareProps.setProperty(PREFERENCE_ID_1, VALUE_1_2);
+        compareProps.setProperty(PREFERENCE_ID_2, VALUE_2_2);
+        compareProps.setProperty(PREFERENCE_ID_4, VALUE_4_2);
 
-        final Properties props = _prefService.getToolProperties("tool2", Scope.Project, "project1");
-        assertEquals(compareProps.size(), props.size());
-        assertTrue(compareProps.keySet().containsAll(props.keySet()));
-        assertTrue(compareProps.entrySet().containsAll(props.entrySet()));
+        final Properties props = _prefService.getToolProperties(TOOL_ID_2, Scope.Project, ENTITY_ID_PROJECT_1);
+        assertThat(props).isNotNull()
+                         .isNotEmpty()
+                         .hasSize(3)
+                         .containsExactlyInAnyOrderEntriesOf(compareProps);
     }
 
     @Test
-    public void getProjectToolPropertiesWithNoProjectPreference() throws NrgServiceException {
-        final Properties props = _prefService.getToolProperties("tool2", Scope.Project, "project2");
-        assertEquals(0, props.size());
-        assertTrue(emptySet().containsAll(props.keySet()));
-        assertTrue(emptySet().containsAll(props.entrySet()));
+    public void getProjectToolPropertiesWithNoProjectPreference() {
+        final Properties props = _prefService.getToolProperties(TOOL_ID_2, Scope.Project, "project2");
+        assertThat(props).isNotNull()
+                         .isEmpty();
     }
 
     @Test
-    public void getSpecificSiteToolProperties() throws NrgServiceException {
+    public void getSpecificSiteToolProperties() {
         final Properties compareProps = new Properties();
-        compareProps.setProperty("Preference1", "Value1_1");
-        compareProps.setProperty("Preference3", "Value3_1");
-        List<String> requestList = Lists.newArrayList("Preference1", "Preference3");
-        final Properties props = _prefService.getToolProperties("tool2", Scope.Site, "", requestList);
-        assertEquals(compareProps.size(), props.size());
-        assertTrue(compareProps.keySet().containsAll(props.keySet()));
-        assertTrue(compareProps.entrySet().containsAll(props.entrySet()));
+        compareProps.setProperty(PREFERENCE_ID_1, VALUE_1_1);
+        compareProps.setProperty(PREFERENCE_ID_3, VALUE_3_1);
+
+        final Properties props = _prefService.getToolProperties(TOOL_ID_2, Scope.Site, ENTITY_ID_NONE, Arrays.asList(PREFERENCE_ID_1, PREFERENCE_ID_3));
+        assertThat(props).isNotNull()
+                         .isNotEmpty()
+                         .hasSize(2)
+                         .containsAllEntriesOf(compareProps);
     }
 
     @Test
-    public void getSpecificProjectToolPropertiesWithStoredProjectPreference() throws NrgServiceException {
+    public void getSpecificProjectToolPropertiesWithStoredProjectPreference() {
         final Properties compareProps = new Properties();
-        compareProps.setProperty("Preference1", "Value1_2");
-        final List<String> requestList = Lists.newArrayList("Preference1", "Preference3");
-        final Properties props = _prefService.getToolProperties("tool2", Scope.Project, "project1", requestList);
-        assertEquals(compareProps.size(), props.size());
-        assertTrue(compareProps.keySet().containsAll(props.keySet()));
-        assertTrue(compareProps.entrySet().containsAll(props.entrySet()));
+        compareProps.setProperty(PREFERENCE_ID_1, VALUE_1_2);
+
+        final Properties props = _prefService.getToolProperties(TOOL_ID_2, Scope.Project, ENTITY_ID_PROJECT_1, Arrays.asList(PREFERENCE_ID_1, PREFERENCE_ID_3));
+        assertThat(props).isNotNull()
+                         .isNotEmpty()
+                         .hasSize(1)
+                         .containsAllEntriesOf(compareProps);
     }
 
     @Test
-    public void getSpecificProjectToolPropertiesWithNoProjectPreference() throws NrgServiceException {
-        final List<String> requestList = Lists.newArrayList("Preference1", "Preference3");
-        final Properties props = _prefService.getToolProperties("tool2", Scope.Project, "project2", requestList);
-        assertEquals(0, props.size());
-        assertTrue(emptySet().containsAll(props.keySet()));
-        assertTrue(emptySet().containsAll(props.entrySet()));
+    public void getSpecificProjectToolPropertiesWithNoProjectPreference() {
+        final Properties props = _prefService.getToolProperties(TOOL_ID_2, Scope.Project, "project2", Arrays.asList(PREFERENCE_ID_1, PREFERENCE_ID_3));
+        assertThat(props).isNotNull().isEmpty();
     }
-
-    private static final Logger _log = LoggerFactory.getLogger(NrgPreferenceServiceTests.class);
-
-    @Inject
-    private ToolService          _toolService;
-    @Inject
-    private NrgPreferenceService _prefService;
 }
