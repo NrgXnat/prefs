@@ -9,7 +9,7 @@
 
 package org.nrg.prefs.services.impl;
 
-import com.google.common.collect.Maps;
+import lombok.extern.slf4j.Slf4j;
 import org.nrg.framework.constants.Scope;
 import org.nrg.framework.exceptions.NrgServiceError;
 import org.nrg.framework.exceptions.NrgServiceRuntimeException;
@@ -25,21 +25,27 @@ import org.nrg.prefs.services.NrgPreferenceService;
 import org.nrg.prefs.services.PreferenceService;
 import org.nrg.prefs.services.ToolService;
 import org.nrg.prefs.transformers.PreferenceTransformer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
 
 @Service
+@Slf4j
 public class DefaultNrgPreferenceService implements NrgPreferenceService {
+    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     @Autowired
-    public DefaultNrgPreferenceService(final ToolService toolService, final PreferenceService preferenceService, final List<PreferenceTransformer> transformers, final Map<String, PreferenceEntityResolver> resolvers) {
-        _toolService = toolService;
+    public DefaultNrgPreferenceService(final ToolService toolService, final PreferenceService preferenceService, final List<PreferenceTransformer<?>> transformers, final Map<String, PreferenceEntityResolver> resolvers) {
+        _toolService       = toolService;
         _preferenceService = preferenceService;
 
-        for (final PreferenceTransformer transformer : transformers) {
+        for (final PreferenceTransformer<?> transformer : transformers) {
             _transformersByValueType.put(transformer.getValueType(), transformer);
         }
 
@@ -66,9 +72,7 @@ public class DefaultNrgPreferenceService implements NrgPreferenceService {
      */
     @Override
     public Tool createTool(final PreferenceBean bean) {
-        if (_log.isDebugEnabled()) {
-            _log.debug("Request to create a new tool received, ID: {}", bean.getClass().getName());
-        }
+        log.debug("Request to create a new tool received, ID: {}", bean.getClass().getName());
         final Tool tool = new Tool(bean);
         return createTool(tool);
     }
@@ -79,9 +83,7 @@ public class DefaultNrgPreferenceService implements NrgPreferenceService {
     @Override
     public Tool createTool(final Tool tool) {
         _toolService.create(tool);
-        if (_log.isInfoEnabled()) {
-            _log.info("New tool {} created with primary key ID: {} at {}", tool.getToolId(), tool.getId(), tool.getCreated());
-        }
+        log.info("New tool {} created with primary key ID: {} at {}", tool.getToolId(), tool.getId(), tool.getCreated());
         return tool;
     }
 
@@ -159,7 +161,7 @@ public class DefaultNrgPreferenceService implements NrgPreferenceService {
         }
         preference.setName(preferenceName);
         _preferenceService.update(preference);
-        _log.info("Migrated preference entry in tool {} from alias {} to preference name {}.", toolId, alias, preferenceName);
+        log.info("Migrated preference entry in tool {} from alias {} to preference name {}.", toolId, alias, preferenceName);
         return preference;
     }
 
@@ -306,14 +308,15 @@ public class DefaultNrgPreferenceService implements NrgPreferenceService {
         _resolversByClass.put(resolver.getClass(), resolver);
     }
 
+    @SuppressWarnings("unchecked")
     @Override
-    public PreferenceTransformer getTransformer(final PreferenceInfo info) {
+    public PreferenceTransformer<?> getTransformer(final PreferenceInfo info) {
         if (_transformersByPreference.containsKey(info)) {
             return _transformersByPreference.get(info);
         }
 
         final Class<?> valueType = info.getValueType();
-        final Class<?> itemType = info.getItemType();
+        final Class<?> itemType  = info.getItemType();
 
         final PreferenceTransformer<?> transformer;
         if (_transformersByValueType.containsKey(valueType)) {
@@ -331,9 +334,8 @@ public class DefaultNrgPreferenceService implements NrgPreferenceService {
         return transformer;
     }
 
-    private PreferenceTransformer getTransformerByInfo(final PreferenceInfo info) {
-        for (final PreferenceTransformer transformer : _transformersByValueType.values()) {
-            //noinspection unchecked
+    private PreferenceTransformer<?> getTransformerByInfo(final PreferenceInfo info) {
+        for (final PreferenceTransformer<?> transformer : _transformersByValueType.values()) {
             if (transformer.handles(info)) {
                 return transformer;
             }
@@ -362,7 +364,7 @@ public class DefaultNrgPreferenceService implements NrgPreferenceService {
         // If it's not cached by tool ID, then let's get the tool and find the preferred resolver ID from that.
         // TODO: If the context ID could be set to the tool ID implicitly, we might be able to get all of this from the application context.
         final Class<? extends PreferenceEntityResolver> resolverClass;
-        final Tool tool = _toolService.getByToolId(toolId);
+        final Tool                                      tool = _toolService.getByToolId(toolId);
         if (tool != null) {
             // Get the resolver ID from the tool.
             resolverClass = tool.getResolver();
@@ -399,13 +401,11 @@ public class DefaultNrgPreferenceService implements NrgPreferenceService {
     private static final Scope  DEFAULT_SCOPE     = EntityId.Default.getScope();
     private static final String DEFAULT_ENTITY_ID = EntityId.Default.getEntityId();
 
-    private static final Logger _log = LoggerFactory.getLogger(DefaultNrgPreferenceService.class);
+    private final ToolService       _toolService;
+    private final PreferenceService _preferenceService;
 
-    private final ToolService                 _toolService;
-    private final PreferenceService           _preferenceService;
-
-    private final Map<Class<?>, PreferenceTransformer<?>>                                  _transformersByValueType  = Maps.newHashMap();
-    private final Map<PreferenceInfo, PreferenceTransformer<?>>                            _transformersByPreference = Maps.newHashMap();
+    private final Map<Class<?>, PreferenceTransformer<?>>                                  _transformersByValueType  = new HashMap<>();
+    private final Map<PreferenceInfo, PreferenceTransformer<?>>                            _transformersByPreference = new HashMap<>();
     private final Map<String, PreferenceEntityResolver>                                    _resolversByToolId        = new HashMap<>();
     private final Map<Class<? extends PreferenceEntityResolver>, PreferenceEntityResolver> _resolversByClass         = new HashMap<>();
 

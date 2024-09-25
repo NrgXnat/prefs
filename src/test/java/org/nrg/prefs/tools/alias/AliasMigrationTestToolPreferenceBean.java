@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 @SuppressWarnings("WeakerAccess")
 @NrgPreferenceBean(toolId = AliasMigrationTestToolPreferenceBean.TOOL_ID, toolName = AliasMigrationTestToolPreferenceBean.TOOL_NAME, description = "This is a test of migrating aliases to primary preference names.")
 public class AliasMigrationTestToolPreferenceBean extends AbstractPreferenceBean {
+    private static final long serialVersionUID = 5247973516602315399L;
 
     public static final String TOOL_ID   = "aliasMigration";
     public static final String TOOL_NAME = "Alias Migration Test";
@@ -37,7 +38,7 @@ public class AliasMigrationTestToolPreferenceBean extends AbstractPreferenceBean
 
     @Autowired
     public AliasMigrationTestToolPreferenceBean(final NrgPreferenceService preferenceService) {
-        super(preferenceService);
+        super(preferenceService, null, null);
     }
 
     @NrgPreference(defaultValue = PREF_A_VALUE, aliases = PREF_A_ALIAS)
