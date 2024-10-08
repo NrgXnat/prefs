@@ -45,6 +45,9 @@
         <name>Neuroinformatics Research Group</name>
         <url>https://nrg.wustl.edu</url>
     </organization>
+    <properties>
+        <maven.compiler.release>21</maven.compiler.release>
+    </properties>
 
     <dependencies>
         <dependency>
@@ -142,7 +145,6 @@
             <artifactId>javax.annotation-api</artifactId>
         </dependency>
     </dependencies>
-
     <build>
         <plugins>
             <plugin>
