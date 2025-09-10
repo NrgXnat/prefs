@@ -833,6 +833,15 @@ public abstract class AbstractPreferenceBean extends HashMap<String, Object> imp
         _preferenceService.deletePreference(getToolId(), getNamespacedPropertyId(key, subkeys), scope, entityId);
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @JsonIgnore
+    @Override
+    public void invalidate(final String key, final String... subkeys) throws InvalidPreferenceName {
+        removeFromCache(getNamespacedPropertyId(key, subkeys));
+    }
+
     @JsonIgnore
     @Override
     public Map<String, PreferenceInfo> getDefaultPreferences() {
