@@ -194,5 +194,16 @@ public interface PreferenceBean extends Map<String, Object> {
 
     void delete(final Scope scope, final String entityId, final String key, final String... subkeys) throws InvalidPreferenceName;
 
+    /**
+     * Invalidates the preference cache for the given key and optional subkeys. Caching is only for site-level settings, so there is no
+     * corresponding way to invalidate a preference for a scope and entity ID.
+     *
+     * @param key     The preference key.
+     * @param subkeys Optional subkeys for the preference.
+     *
+     * @throws InvalidPreferenceName If the preference name is invalid.
+     */
+    void invalidate(final String key, final String... subkeys) throws InvalidPreferenceName;
+
     Map<String, PreferenceInfo> getDefaultPreferences();
 }
