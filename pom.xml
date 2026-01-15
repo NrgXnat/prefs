@@ -15,7 +15,7 @@
     <parent>
         <groupId>org.nrg</groupId>
         <artifactId>parent</artifactId>
-        <version>1.9.4-SNAPSHOT</version>
+        <version>1.10.0-RC-SNAPSHOT</version>
     </parent>
 
     <artifactId>prefs</artifactId>
@@ -45,6 +45,9 @@
         <name>Neuroinformatics Research Group</name>
         <url>https://nrg.wustl.edu</url>
     </organization>
+    <properties>
+        <maven.compiler.release>21</maven.compiler.release>
+    </properties>
 
     <dependencies>
         <dependency>
@@ -136,8 +139,12 @@
             <artifactId>cglib</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- JDK 21 changes For @PostConstruct-->
+        <dependency>
+            <groupId>javax.annotation</groupId>
+            <artifactId>javax.annotation-api</artifactId>
+        </dependency>
     </dependencies>
-
     <build>
         <plugins>
             <plugin>
